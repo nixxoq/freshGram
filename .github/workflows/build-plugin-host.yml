@@ -42,7 +42,7 @@ jobs:
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets -- -D warnings
           cargo test --workspace
-          cargo build --release --target wasm32-unknown-unknown -p counter -p hello -p translator
+          cargo build --release --target wasm32-unknown-unknown -p counter -p hello -p translator -p screen_time -p diagnostics
 
   linux:
     name: Linux ${{ matrix.arch }}
@@ -71,6 +71,7 @@ jobs:
           dnf config-manager --set-enabled powertools
           dnf -q -y install gcc-toolset-13-gcc-c++ gcc-toolset-13-binutils \
             git curl python3.11
+          echo "/opt/rh/gcc-toolset-13/root/usr/bin" >> "$GITHUB_PATH"
 
       - name: Install Rust toolchain
         run: |
@@ -83,12 +84,14 @@ jobs:
 
       - name: Build Rust example WASM plugins
         working-directory: Telegram/plugins_sdk/rust
-        run: cargo build --release --target wasm32-unknown-unknown -p counter -p hello -p translator
+        run: |
+          . /opt/rh/gcc-toolset-13/enable
+          cargo build --release --target wasm32-unknown-unknown -p counter -p hello -p translator -p screen_time -p diagnostics
 
       - name: Build host and tool
         working-directory: Telegram/plugins_host
         run: |
-          source /opt/rh/gcc-toolset-13/enable
+          . /opt/rh/gcc-toolset-13/enable
           cargo build --release -p fgpl-host -p fgpl-tool
           cargo build -p fgpl-host -p fgpl-tool
 
@@ -104,8 +107,8 @@ jobs:
       - name: Test
         working-directory: Telegram/plugins_host
         run: |
-          source /opt/rh/gcc-toolset-13/enable
-          cargo test --workspace
+          . /opt/rh/gcc-toolset-13/enable
+          cargo test --workspace -- --test-threads=1
 
       - name: Strip the host
         run: |
@@ -146,21 +149,21 @@ jobs:
           arch: ${{ matrix.arch }}
 
       - name: Set up Rust
-        shell: bash
+        shell: pwsh
         run: |
           rustup default stable
           rustup target add ${{ matrix.target }} wasm32-unknown-unknown
 
       - name: Build host
         working-directory: Telegram/plugins_host
-        shell: bash
+        shell: pwsh
         env:
           RUSTFLAGS: -C target-feature=+crt-static
         run: |
           cargo build --release --target ${{ matrix.target }} -p fgpl-host -p fgpl-tool
 
       - name: Check what the host depends on
-        shell: bash
+        shell: pwsh
         run: python Telegram/plugins_host/runtime/check_host.py Telegram/plugins_host/target/${{ matrix.target }}/release/fgpl_plugin_host.exe
 
       # Without a channel the host must refuse with status 64: this tells a host
@@ -175,7 +178,8 @@ jobs:
 
       - name: Test
         working-directory: Telegram/plugins_host
-        run: cargo test --workspace
+        shell: pwsh
+        run: cargo test --workspace -- --test-threads=1
 
       - name: Upload the host
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

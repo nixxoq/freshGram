@@ -19,10 +19,35 @@ else()
 	set(fgpl_cargo_profile "release")
 endif()
 
+set(fgpl_cargo_target "")
+set(fgpl_cargo_env
+	FGPL_CXX_OUT_DIR=${fgpl_cxx_dir}
+	CARGO_TARGET_DIR=${fgpl_cargo_target_dir})
+
 if (WIN32)
-	set(fgpl_rust_lib ${fgpl_cargo_target_dir}/${fgpl_cargo_profile}/fgpl_app.lib)
+	list(APPEND fgpl_cargo_env "RUSTFLAGS=-C target-feature=+crt-static")
+elseif (APPLE)
+	if (CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")
+		set(fgpl_cargo_target "x86_64-apple-darwin")
+	elseif (CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+		set(fgpl_cargo_target "aarch64-apple-darwin")
+	endif()
+	if (CMAKE_OSX_DEPLOYMENT_TARGET)
+		list(APPEND fgpl_cargo_env "MACOSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+	endif()
+endif()
+
+if (fgpl_cargo_target)
+	list(APPEND fgpl_cargo_flags --target ${fgpl_cargo_target})
+	set(fgpl_rust_lib_dir ${fgpl_cargo_target_dir}/${fgpl_cargo_target}/${fgpl_cargo_profile})
 else()
-	set(fgpl_rust_lib ${fgpl_cargo_target_dir}/${fgpl_cargo_profile}/libfgpl_app.a)
+	set(fgpl_rust_lib_dir ${fgpl_cargo_target_dir}/${fgpl_cargo_profile})
+endif()
+
+if (WIN32)
+	set(fgpl_rust_lib ${fgpl_rust_lib_dir}/fgpl_app.lib)
+else()
+	set(fgpl_rust_lib ${fgpl_rust_lib_dir}/libfgpl_app.a)
 endif()
 
 set(fgpl_cxx_header ${fgpl_cxx_dir}/fgpl_bridge.h)
@@ -42,8 +67,7 @@ add_custom_command(
 	OUTPUT ${fgpl_rust_lib} ${fgpl_cxx_header} ${fgpl_cxx_source}
 	COMMAND ${CMAKE_COMMAND} -E make_directory ${fgpl_cxx_dir}
 	COMMAND ${CMAKE_COMMAND} -E env
-		FGPL_CXX_OUT_DIR=${fgpl_cxx_dir}
-		CARGO_TARGET_DIR=${fgpl_cargo_target_dir}
+		${fgpl_cargo_env}
 		${FGPL_CARGO_EXECUTABLE} build
 			--manifest-path ${fgpl_workspace}/Cargo.toml
 			-p fgpl-app-bridge

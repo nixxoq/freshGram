@@ -1071,6 +1071,19 @@ patch -p1 -d /usr/lib64/gobject-introspection -i $PWD/patches/gobject-introspect
 rm -rf patches
 EOF
 
+RUN <<EOF
+RUST_TOOLCHAIN=1.96.1
+export RUSTUP_HOME=/opt/rustup
+export CARGO_HOME=/opt/cargo
+wget -O rustup-init.sh https://sh.rustup.rs
+sh rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain $RUST_TOOLCHAIN
+rm rustup-init.sh
+chmod -R a+rX /opt/rustup /opt/cargo
+EOF
+
+ENV RUSTUP_HOME=/opt/rustup
+ENV CARGO_HOME=/tmp/cargo
+ENV PATH=/opt/cargo/bin:$PATH
 ENV CCACHE_DISABLE=true
 WORKDIR /usr/src/tdesktop
 USER user
