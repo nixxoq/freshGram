@@ -1,0 +1,60 @@
+[package]
+name = "diagnostics"
+version = "1.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Comprehensive QA, self-test, and crash-isolation diagnostics plugin for freshGram"
+authors = ["Example Dev"]
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+freshgram = { path = "../../crates/freshgram" }
+serde = { version = "1", features = ["derive"] }
+
+[package.metadata.freshgram]
+id = "com.example.diagnostics"
+name = "Plugin Diagnostics"
+freshgram = ">=7.0.0 <8.0.0"
+api = 9
+memory_mb = 32
+event_timeout_ms = 500
+
+[package.metadata.freshgram.permissions.required]
+"storage.private" = "Verifies private key-value storage."
+"storage.sql" = "Verifies private SQLite queries and authorizer blocks."
+"messages.send" = "Posts self-test reports in test chats."
+"timers" = "Tests timer scheduling and firing."
+"ui.command" = "Provides the /diag command."
+"ui.settings_page" = "Provides a live diagnostics status page."
+"ui.dialog" = "Tests dialogs and standalone windows."
+"ui.toast" = "Shows diagnostics notifications."
+
+[package.metadata.freshgram.permissions.optional]
+"account.info" = "Reads account metadata during self-test."
+"chats.list" = "Reads chat list during self-test."
+"chat.info" = "Reads active chat metadata."
+"contacts.list" = "Reads contacts list."
+"folders.list" = "Reads chat folders."
+"settings.read" = "Reads app theme/language."
+"ghost.control" = "Reads ghost mode state."
+"composer.draft" = "Tests draft read/write."
+"messages.read" = "Counts messages and verifies event delivery."
+"messages.history" = "Reads recent history in test chat."
+"messages.ids" = "Waits for server message id to test edit/react/delete."
+"messages.edit" = "Tests editing own probe message."
+"messages.delete" = "Tests deleting own probe message."
+"messages.transform_outgoing" = "Tests outgoing hook when message starts with !diaghook."
+"net.fetch" = { reason = "Tests HTTPS fetch and SSRF blocking.", scope = "*" }
+
+[lints.rust]
+unstable_features = "deny"
+
+[lints.clippy]
+ref_option = "deny"
+unwrap_used = "deny"
+wildcard_imports = "deny"
+needless_for_each = "deny"
+undocumented_unsafe_blocks = "deny"

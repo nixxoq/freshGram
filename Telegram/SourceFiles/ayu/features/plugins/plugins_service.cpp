@@ -48,8 +48,11 @@
 #include "storage/storage_domain.h"
 
 #include <QtCore/QBuffer>
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
+#include <QtCore/QEvent>
 #include <QtCore/QFileInfo>
+#include <QtCore/QObject>
 
 #ifdef FRESHGRAM_PLUGINS
 #include "fgpl/manager.h"
@@ -756,6 +759,44 @@ void WatchActivity(
 			DispatchActivity(id, type, {});
 		}
 	}, lifetime);
+
+	// WHY: reading/scrolling without sending messages is still active screen time;
+	// throttled and gated by WantsEvent("app.activity") so idle apps pay zero cost.
+	struct ActivityFilter final : QObject {
+		std::string accountId;
+		Fn<bool()> isGhost;
+		crl::time lastSent = 0;
+
+		bool eventFilter(QObject *obj, QEvent *ev) override {
+			const auto t = ev->type();
+			const char *kind = (t == QEvent::KeyPress)
+				? "key"
+				: (t == QEvent::MouseButtonPress)
+				? "mouse"
+				: (t == QEvent::Wheel)
+				? "wheel"
+				: nullptr;
+			if (kind && WantsEvent("app.activity") && !isGhost()) {
+				const auto now = crl::now();
+				if (!lastSent || now - lastSent >= crl::time(5000)) {
+					lastSent = now;
+					DispatchActivity(accountId, "app.activity", {
+						{ "kind", fgpl::cbor::Value::FromText(kind) },
+					});
+				}
+			}
+			return QObject::eventFilter(obj, ev);
+		}
+	};
+	if (auto *app = QCoreApplication::instance()) {
+		auto *filter = lifetime.make_state<ActivityFilter>();
+		filter->accountId = id;
+		filter->isGhost = ghost;
+		app->installEventFilter(filter);
+		lifetime.add([app, filter] {
+			app->removeEventFilter(filter);
+		});
+	}
 }
 
 void WatchEvents(
@@ -1551,15 +1592,22 @@ void WatchActiveChat(not_null<Window::SessionController*> controller) {
 		}
 		using Value = fgpl::cbor::Value;
 		const auto peer = history->peer;
+		const auto chatType = peer->isUser()
+			? "private"
+			: peer->isBroadcast()
+			? "channel"
+			: "group";
 		auto map = fgpl::cbor::Map{
 			{ "type", Value::FromText("chat.opened") },
 			{ "chat", Value::FromInt(int64_t(peer->id.value)) },
 			{ "chat_title", Value::FromText(peer->name().toStdString()) },
+			{ "chat_type", Value::FromText(chatType) },
 			{ "secret", Value::FromBool(FreshSecret::IsSecretPeerId(peer->id)) },
 			{ "self", Value::FromBool(peer->isSelf()) },
 		};
 		if (const auto topic = key.topic()) {
 			map.push_back({ "topic", Value::FromInt(topic->rootId().bare) });
+			map.push_back({ "topic_title", Value::FromText(topic->title().toStdString()) });
 		}
 		const auto account = AccountId(session).toStdString();
 		Post([=, event = Value::FromMap(std::move(map))](

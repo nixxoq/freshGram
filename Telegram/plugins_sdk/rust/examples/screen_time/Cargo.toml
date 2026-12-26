@@ -1,0 +1,51 @@
+[package]
+name = "screen_time"
+version = "1.2.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Accurate SQLite-backed Screen Time tracker with Active/Idle split, filters, heatmap, and limits"
+authors = ["Example Dev"]
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+freshgram = { path = "../../crates/freshgram" }
+serde = { version = "1", features = ["derive"] }
+
+[package.metadata.freshgram]
+id = "com.example.screentime"
+name = "Screen Time"
+freshgram = ">=7.0.0 <8.0.0"
+api = 9
+memory_mb = 64
+storage_mb = 20
+
+[package.metadata.freshgram.permissions.required]
+"storage.private" = "Saves filter preferences and settings."
+"storage.sql" = "Stores daily, hourly, and per-chat screen time locally in SQLite."
+"app.activity" = "Distinguishes active use from idle/AFK and unfocused windows."
+"chats.active" = "Tracks which chat or forum topic is currently open."
+"timers" = "Flushes active/idle intervals every 15 seconds."
+"ui.command" = "Provides the /screentime command."
+"ui.settings_page" = "Displays settings and embedded Screen Time summary."
+"ui.dialog" = "Opens the interactive Screen Time dashboard window and reset dialog."
+"ui.toast" = "Shows daily limit reminders and action confirmations."
+
+[package.metadata.freshgram.permissions.optional]
+"chat.info" = "Displays real chat avatars in the Screen Time dashboard."
+"chats.activity" = "Counts typing and read actions as active use."
+"messages.read" = "Counts incoming/outgoing message activity as active use."
+"messages.send" = "Allows sharing a /screentime report to a chat on request."
+"fs.user_selected" = "Exports statistics to JSON or CSV when requested."
+
+[lints.rust]
+unstable_features = "deny"
+
+[lints.clippy]
+ref_option = "deny"
+unwrap_used = "deny"
+wildcard_imports = "deny"
+needless_for_each = "deny"
+undocumented_unsafe_blocks = "deny"

@@ -1,11 +1,31 @@
 [package]
 name = "counter"
-version = "0.1.0"
-edition = "2021"
+version = "1.0.0"
+edition = "2024"
+description = "Counts the messages it sees."
+authors = ["Example Dev"]
+license = "MIT"
 publish = false
 
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
-freshgram = { path = "../.." }
+freshgram = { path = "../../crates/freshgram" }
+
+[package.metadata.freshgram]
+id = "com.example.counter"
+name = "Counter"
+freshgram = ">=7.0.0 <8.0.0"
+api = 9
+
+[package.metadata.freshgram.permissions.required]
+"messages.read" = "Counts the messages it sees."
+"storage.private" = "Remembers the count."
+
+[lints.rust]
+unstable_features = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+wildcard_imports = "deny"

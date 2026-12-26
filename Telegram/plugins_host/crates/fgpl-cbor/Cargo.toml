@@ -1,0 +1,10 @@
+[package]
+name = "fgpl-cbor"
+description = "Strict RFC 8949 CBOR codec, protocol helpers, and WASM ABI scanner for freshGram"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true

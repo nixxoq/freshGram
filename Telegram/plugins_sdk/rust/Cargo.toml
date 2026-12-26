@@ -1,19 +1,42 @@
-[package]
-name = "freshgram"
-version = "0.1.0"
-edition = "2021"
-description = "SDK for freshGram plugins written in Rust and built as Wasm"
-license = "GPL-3.0-only"
-publish = false
-
-[lib]
-path = "src/lib.rs"
-
 [workspace]
-members = ["examples/counter"]
+resolver = "3"
+members = [
+    "crates/freshgram",
+    "crates/freshgram-macros",
+    "examples/counter",
+    "examples/hello",
+    "examples/translator",
+    "examples/screen_time",
+    "examples/diagnostics",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "GPL-3.0-only"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unstable_features = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+ref_option = "deny"
+unwrap_used = "deny"
+wildcard_imports = "deny"
+needless_for_each = "deny"
+undocumented_unsafe_blocks = "deny"
+derive_partial_eq_without_eq = "allow"
+missing_const_for_fn = "allow"
+exhaustive_enums = "deny"
+exhaustive_structs = "deny"
+must_use_candidate = "deny"
+return_self_not_must_use = "deny"
+missing_panics_doc = "deny"
 
 [profile.release]
 opt-level = "s"
 lto = true
 panic = "abort"
 strip = true
+codegen-units = 1

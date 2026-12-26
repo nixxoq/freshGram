@@ -1,0 +1,31 @@
+[package]
+name = "freshgram"
+description = "Idiomatic declarative SDK for freshGram plugins built as WebAssembly"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+freshgram-macros = { path = "../freshgram-macros" }
+serde = { version = "1", features = ["derive"] }
+
+[lints.rust]
+# Isolated to `src/host_ffi.rs` for WASM host calls and linear memory ABI.
+unsafe_code = "deny"
+unstable_features = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+ref_option = "deny"
+unwrap_used = "deny"
+wildcard_imports = "deny"
+needless_for_each = "deny"
+undocumented_unsafe_blocks = "deny"
+derive_partial_eq_without_eq = "allow"
+missing_const_for_fn = "allow"
+exhaustive_enums = "deny"
+exhaustive_structs = "deny"
+must_use_candidate = "deny"
+return_self_not_must_use = "deny"
+missing_panics_doc = "deny"

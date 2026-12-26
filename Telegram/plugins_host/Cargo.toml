@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/fgpl-cbor",
+    "crates/fgpl-sys",
+    "crates/fgpl-runtime",
+    "crates/fgpl-host",
+    "crates/fgpl-core",
+    "crates/fgpl-app-bridge",
+    "crates/fgpl-tool",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "GPL-3.0-only"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unstable_features = "deny"
+
+[workspace.lints.clippy]
+ref_option = "deny"
+unwrap_used = "deny"
+wildcard_imports = "deny"
+needless_for_each = "deny"
+undocumented_unsafe_blocks = "deny"
+derive_partial_eq_without_eq = "allow"
+missing_const_for_fn = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+panic = "abort"
+strip = false

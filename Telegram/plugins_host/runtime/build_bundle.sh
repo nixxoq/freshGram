@@ -1,15 +1,15 @@
 #!/bin/bash
-# Builds the plugin runtime bundles on Rocky Linux 8 (glibc 2.28) in Docker: x86_64 natively, aarch64 with clang.
+# Builds the Rust plugin runtime bundles on Rocky Linux 8 (glibc 2.28) in Docker.
 set -euo pipefail
 
-WASMTIME_VERSION=50.0.1
-declare -A WASMTIME_SHA256=(
-	[x86_64]=e2c0c26e1aef52f82f0b9918ad6f34cc30f4b557aee3e261cb127a9462be8f4d
-	[aarch64]=1a36140a016a9cc098f02a37bb0cc7be6451032861ba70049127928d2f31ef84
-)
+WASMTIME_VERSION=30.0.2
 declare -A LOADER=(
 	[x86_64]=ld-linux-x86-64.so.2
 	[aarch64]=ld-linux-aarch64.so.1
+)
+declare -A RUST_TARGET=(
+	[x86_64]=x86_64-unknown-linux-gnu
+	[aarch64]=aarch64-unknown-linux-gnu
 )
 PYTHON_VERSION=3.14.7
 PYTHON_ARCHIVE=python-${PYTHON_VERSION}-wasi_sdk-24.zip
@@ -17,7 +17,6 @@ PYTHON_SHA256=2e064d3fb8172471d39d741348efa722349c40b96301f69968dff714999c584b
 HOST_VERSION=1
 GLIBC_FLOOR=2.28
 IMAGE=freshgram-plugin-host-builder
-QEMU_TESTS="test_cbor test_vfs test_formats test_zip test_manifest test_package test_runtime test_broker test_runtime_bundle test_cache"
 
 usage() {
 	echo "usage: $0 <revision> [--arch x86_64|aarch64] [--min-revision N] [--out DIR] [--skip-tests]" >&2
@@ -66,23 +65,11 @@ fetch() {
 	fi
 }
 
-wasmtime_name() {
-	echo "wasmtime-v$WASMTIME_VERSION-$1-linux-c-api"
-}
-
 build_dir() {
 	[[ $1 == x86_64 ]] && echo "$host_dir/build-bundle" || echo "$host_dir/build-bundle-$1"
 }
 
 mkdir -p "$third_party/cpython-wasi"
-for arch in x86_64 "${arches[@]}"; do
-	name=$(wasmtime_name "$arch")
-	fetch "https://github.com/bytecodealliance/wasmtime/releases/download/v$WASMTIME_VERSION/$name.tar.xz" \
-		"$third_party/$name.tar.xz" "${WASMTIME_SHA256[$arch]}"
-	if [[ ! -d $third_party/$name ]]; then
-		tar -xJf "$third_party/$name.tar.xz" -C "$third_party"
-	fi
-done
 fetch "https://github.com/brettcannon/cpython-wasi-build/releases/download/v$PYTHON_VERSION/$PYTHON_ARCHIVE" \
 	"$third_party/cpython-wasi/$PYTHON_ARCHIVE" "$PYTHON_SHA256"
 if [[ ! -f $third_party/cpython-wasi/python.wasm ]]; then
@@ -98,26 +85,26 @@ in_docker() {
 }
 
 build_tree() {
-	local arch=$1 targets=$2 build
+	local arch=$1 packages=$2 build rust_target strip_cmd extra_env
 	build=$(build_dir "$arch")
+	rust_target=${RUST_TARGET[$arch]}
 	mkdir -p "$build"
-	# WHY: a cache from before a toolchain change keeps the old compiler flags, since _INIT values only seed it.
-	if [[ -f $build/CMakeCache.txt && $here/aarch64.cmake -nt $build/CMakeCache.txt ]]; then
-		rm -rf "$build/CMakeCache.txt" "$build/CMakeFiles"
-	fi
-	local configure="-DCMAKE_BUILD_TYPE=Release -DFGPL_WASMTIME_DIR=/t/plugins_host/third_party/$(wasmtime_name "$arch")"
-	local strip="strip"
+	strip_cmd="strip"
+	extra_env=""
 	if [[ $arch == aarch64 ]]; then
-		configure="$configure -DCMAKE_TOOLCHAIN_FILE=/t/plugins_host/runtime/aarch64.cmake"
-		strip="llvm-strip"
+		strip_cmd="llvm-strip"
+		extra_env="CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=clang CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS='-C link-arg=--target=aarch64-linux-gnu -C link-arg=--sysroot=/sysroot/aarch64 -C link-arg=-fuse-ld=lld'"
 	fi
-	echo "building the $arch host, log: $build/build.log"
+	echo "building the $arch Rust host, log: $build/build.log"
 	if ! in_docker "$build" "$IMAGE" bash -ec "
 			source /opt/rh/gcc-toolset-13/enable
-			cmake -S /t/plugins_host -B /out $configure
-			cmake --build /out -j\$(nproc) $targets
-			if [[ -f /out/fgpl_plugin_host ]]; then
-				$strip -o /out/fgpl_plugin_host.stripped /out/fgpl_plugin_host
+			export CARGO_TARGET_DIR=/out/target
+			$extra_env cargo build --release --manifest-path /t/plugins_host/Cargo.toml --target $rust_target $packages
+			if [[ -f /out/target/$rust_target/release/fgpl_plugin_host ]]; then
+				$strip_cmd -o /out/fgpl_plugin_host.stripped /out/target/$rust_target/release/fgpl_plugin_host
+			fi
+			if [[ -f /out/target/$rust_target/release/fgpl_tool ]]; then
+				cp /out/target/$rust_target/release/fgpl_tool /out/fgpl_tool
 			fi" >"$build/build.log" 2>&1; then
 		tail -30 "$build/build.log" >&2
 		exit 1
@@ -128,28 +115,11 @@ test_tree() {
 	local arch=$1 build
 	build=$(build_dir "$arch")
 	if [[ $arch == x86_64 ]]; then
-		in_docker "$build" "$IMAGE" ctest --test-dir /out --output-on-failure -j4 | tail -3
-		return
-	elif ! command -v qemu-aarch64 >/dev/null; then
-		echo "qemu-aarch64 is not installed, the aarch64 tests are skipped" >&2
-		return
-	fi
-	if [[ ! -e $build/sysroot/lib ]]; then
 		in_docker "$build" "$IMAGE" bash -ec "
-			mkdir -p /out/sysroot
-			cp -a /sysroot/aarch64/usr /out/sysroot/
-			ln -sfn usr/lib64 /out/sysroot/lib64
-			ln -sfn usr/lib /out/sysroot/lib"
+			source /opt/rh/gcc-toolset-13/enable
+			export CARGO_TARGET_DIR=/out/target
+			cargo test --manifest-path /t/plugins_host/Cargo.toml --workspace"
 	fi
-	local failed=0
-	for test in $QEMU_TESTS; do
-		if ! (cd "$build" && qemu-aarch64 -L "$build/sysroot" "./$test" >"$build/$test.log" 2>&1); then
-			echo "aarch64 $test failed, see $build/$test.log" >&2
-			failed=1
-		fi
-	done
-	[[ $failed == 0 ]] || exit 1
-	echo "aarch64: $(echo $QEMU_TESTS | wc -w) suites passed under qemu-aarch64; the sandbox suites need an aarch64 kernel"
 }
 
 check_host() {
@@ -170,12 +140,12 @@ check_host() {
 }
 
 if [[ " ${arches[*]} " == *" x86_64 "* ]]; then
-	build_tree x86_64 ""
+	build_tree x86_64 "-p fgpl-host -p fgpl-tool"
 else
-	build_tree x86_64 "--target fgpl_tool"
+	build_tree x86_64 "-p fgpl-tool"
 fi
 for arch in "${arches[@]}"; do
-	[[ $arch == x86_64 ]] || build_tree "$arch" ""
+	[[ $arch == x86_64 ]] || build_tree "$arch" "-p fgpl-host"
 	[[ $tests == 1 ]] && test_tree "$arch"
 	check_host "$arch" "$(build_dir "$arch")/fgpl_plugin_host.stripped"
 done
@@ -222,9 +192,6 @@ Bundles and index: $target
 Next:
   1. Post every bundle to @freshgram_runtime as a file and put its post id in place of its
      placeholder in $target/runtime.unsigned.json:$posts
-  2. Sign the index, for example with the tool built here:
-     docker run --rm -u \$(id -u):\$(id -g) -v $(build_dir x86_64):/out:ro -v $target:/target \\
-       -v <runtime.key>:/runtime.key:ro $IMAGE \\
-       /out/fgpl_tool sign-runtime /target/runtime.unsigned.json /runtime.key /target/runtime.json
+  2. Sign the index with fgpl_tool sign-runtime.
   3. Post runtime.json to the channel as a file and pin that post.
 EOF

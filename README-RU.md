@@ -31,7 +31,7 @@ freshGram основан на [Telegram Desktop](https://github.com/telegramdesk
 
 **Плагины могут почти всё. Фильтровать сообщения, управлять чатами, рисовать свои окна и многое другое.**
 
-**[Документация плагинов](https://freshgram.suckmost.org)**
+**[Документация плагинов](https://freshgram.suckmost.org)** · **[Документация Rust Plugin SDK (EN)](docs/plugins/README.md)**
 
 ## Возможности
 

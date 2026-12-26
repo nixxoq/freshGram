@@ -1,0 +1,22 @@
+[package]
+name = "fgpl-host"
+description = "Sandboxed Wasmtime worker process (fgpl_plugin_host) for freshGram"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "fgpl_plugin_host"
+path = "src/main.rs"
+
+[features]
+unsandboxed-test-host = []
+
+[dependencies]
+fgpl-cbor = { path = "../fgpl-cbor" }
+fgpl-runtime = { path = "../fgpl-runtime" }
+fgpl-sys = { path = "../fgpl-sys" }
+
+[lints]
+workspace = true

@@ -1,0 +1,30 @@
+[package]
+name = "translator"
+version = "1.0.0"
+edition = "2024"
+description = "Example async translation provider plugin."
+authors = ["Example Dev"]
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+freshgram = { path = "../../crates/freshgram" }
+
+[package.metadata.freshgram]
+id = "com.example.translator"
+name = "Demo Translator"
+freshgram = ">=7.0.0 <8.0.0"
+api = 9
+
+[package.metadata.freshgram.permissions.required]
+"translate.provide" = "Provides demo translations."
+
+[lints.rust]
+unstable_features = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+wildcard_imports = "deny"

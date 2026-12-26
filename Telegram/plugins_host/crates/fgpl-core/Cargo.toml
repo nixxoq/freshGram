@@ -1,0 +1,26 @@
+[package]
+name = "fgpl-core"
+description = "Core freshGram plugin manager, broker, manifest/package verifier, storage, and SQLite engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+default = ["bundled-sqlite"]
+bundled-sqlite = ["rusqlite/bundled"]
+
+[dependencies]
+base64 = "0.22"
+ed25519-dalek = { version = "2", default-features = false, features = ["fast", "std"] }
+fgpl-cbor = { path = "../fgpl-cbor" }
+fgpl-sys = { path = "../fgpl-sys" }
+rusqlite = { version = "0.32", default-features = false, features = ["hooks"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+toml = "0.8"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[lints]
+workspace = true
